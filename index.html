@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d5468">
+<title>Günlük İş Takip Paneli</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%230d5468' d='M0 0h16v16H0z'/%3E%3Cpath stroke='%23fff' stroke-width='2' fill='none' d='m4 8 3 3 5-6'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:light dark;
+  --zemin:#dfe5e6; --kagit:#fbfcfc; --cizgi:#c3cdcf; --yazi:#18272b; --soluk:#52646a;
+  --ana:#0d5468; --ana-ustu:#fff; --secili:#d3e4e8;
+  --tamam:#1d6b41; --devam:#8a5600; --bekle:#a8322a;
+  --baslik:Bahnschrift,'DIN Alternate','Arial Narrow',Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --zemin:#152024; --kagit:#1e2c31; --cizgi:#3a4c52; --yazi:#e5edee; --soluk:#a3b5ba;
+  --ana:#7cc4d6; --ana-ustu:#0c2329; --secili:#28434b;
+  --tamam:#7fd0a1; --devam:#edb95c; --bekle:#f39a91;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--zemin);color:var(--yazi);font:16px/1.5 'Segoe UI',system-ui,Arial,sans-serif}
+body{margin:0}
+h1,h2,h3{font-family:var(--baslik);line-height:1.15;margin:0;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--cizgi);background:var(--kagit);border-radius:4px;padding:8px 14px}
+button:hover{border-color:var(--ana)}
+button.ana{background:var(--ana);border-color:var(--ana);color:var(--ana-ustu);font-weight:600}
+button.duz{background:none;border-color:transparent;color:var(--ana);padding:4px 8px}
+button.duz:hover{text-decoration:underline}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--ana);outline-offset:2px}
+input,select,textarea{background:var(--kagit);border:1px solid var(--cizgi);border-radius:4px;padding:8px 10px;width:100%}
+
+.ust{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:14px 28px;background:var(--kagit);border-bottom:1px solid var(--cizgi)}
+.ust h1{font-size:22px;margin-right:auto}
+.klasor{color:var(--soluk);font-size:14px}
+.serit{padding:9px 28px;background:var(--secili);font-size:15px}
+.govde{display:grid;grid-template-columns:290px minmax(0,1fr);gap:36px;max-width:1280px;margin:0 auto;padding:28px}
+
+/* takvim: her günde kaç iş yazıldığı */
+.yan{position:sticky;top:20px;align-self:start}
+.ay-bas{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ay-bas h2{font-size:18px}
+.ay-bas button{width:38px;height:38px;padding:0;font-size:20px;line-height:1}
+.takvim{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.takvim span{text-align:center;font-size:13px;color:var(--soluk);padding:2px 0}
+.gun{padding:3px 0 4px;height:46px;border-color:transparent;background:none;display:flex;flex-direction:column;align-items:center;line-height:1.25;font-variant-numeric:tabular-nums}
+.gun small{font-size:12px;font-weight:600;color:var(--ana)}
+.gun.dolu{background:var(--kagit)}
+.gun.bugun{border-color:var(--ana)}
+.gun[aria-pressed=true]{background:var(--ana);color:var(--ana-ustu)}
+.gun[aria-pressed=true] small{color:inherit}
+.suz{display:grid;gap:12px;margin-top:22px}
+label,.etiket{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+
+.gun-bas{display:flex;align-items:flex-end;gap:10px 18px;flex-wrap:wrap;margin-bottom:22px}
+.gun-bas h2{font-size:36px}
+.gun-bas p{margin:4px 0 0;color:var(--soluk)}
+.gun-bas>div:first-child{margin-right:auto}
+.grup{margin-bottom:26px}
+.grup>h3{font-size:19px;margin-bottom:8px}
+.liste{background:var(--kagit);border:1px solid var(--cizgi);border-radius:4px}
+.is{padding:16px 18px}
+.is+.is{border-top:1px solid var(--cizgi)}
+.is-ust{display:flex;gap:4px 16px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--soluk)}
+.is-ust b{color:var(--yazi);font-size:15px}
+.is-ust .islem{margin-left:auto}
+.is-yazi{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:75ch}
+.durum{font-weight:600}
+.durum::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;background:currentColor}
+.tamam{color:var(--tamam)}.devam{color:var(--devam)}.bekle{color:var(--bekle)}
+.fotolar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.foto{padding:0;border:0;height:170px;min-width:120px;max-width:100%;background:var(--zemin);overflow:hidden;color:var(--soluk);font-size:13px}
+.foto img{height:100%;min-width:100%;max-width:100%;display:block;object-fit:cover}
+.bos{padding:44px 24px;text-align:center;background:var(--kagit);border:1px dashed var(--cizgi);border-radius:4px}
+.bos p{margin:0 0 14px}
+
+.giris{max-width:600px;margin:12vh auto 40px;padding:0 24px}
+.giris h1{font-size:34px;margin-bottom:12px}
+.giris p{margin:0 0 14px}
+.dugmeler{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+
+dialog{border:0;border-radius:6px;background:var(--kagit);color:var(--yazi);padding:0}
+dialog::backdrop{background:rgba(8,22,27,.62)}
+#form{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+#form form{padding:24px;display:grid;gap:16px}
+#form h2{font-size:24px}
+.iki{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+textarea{min-height:96px;resize:vertical;display:block}
+fieldset{border:0;padding:0;margin:0}
+legend{padding:0}
+.secenek{display:flex;gap:8px;flex-wrap:wrap}
+.secenek label{font-weight:400;font-size:15px;margin:0;border:1px solid var(--cizgi);border-radius:4px;padding:7px 12px;display:flex;gap:8px;align-items:center;cursor:pointer}
+.secenek label:has(:checked){border-color:var(--ana);background:var(--secili)}
+.secenek input{width:auto;margin:0;accent-color:var(--ana)}
+.birak{border:1px dashed var(--cizgi);border-radius:4px;padding:14px}
+.birak.ustunde{border-color:var(--ana);background:var(--secili)}
+.birak p{margin:8px 0 0;font-size:14px;color:var(--soluk)}
+.secilen{display:flex;flex-wrap:wrap;gap:8px}
+.secilen:not(:empty){margin-top:12px}
+.secilen div{position:relative;width:104px;height:84px;background:var(--zemin)}
+.secilen img{width:100%;height:100%;object-fit:cover;display:block}
+.secilen button{position:absolute;top:3px;right:3px;width:28px;height:28px;padding:0;line-height:1;font-size:18px}
+.hata{color:var(--bekle);margin:0;font-weight:600}
+.form-alt{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.form-alt .sil{margin-right:auto;color:var(--bekle)}
+
+#buyuk{background:#0b1c21;width:100vw;height:100dvh;max-width:none;max-height:none;color:#fff}
+#buyuk .cerceve{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding:14px;gap:10px}
+#buyuk .bilgi{display:flex;gap:8px;align-items:center}
+#buyuk .bilgi span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#buyuk button{background:#10272e;border-color:#6d868e;color:#fff}
+#buyuk img{width:100%;height:100%;object-fit:contain}
+#bildirim{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--yazi);color:var(--zemin);padding:10px 16px;border-radius:4px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px)}
+#bildirim button{background:none;border-color:currentColor;padding:4px 10px}
+
+@media (max-width:860px){
+  .govde{grid-template-columns:minmax(0,1fr);padding:18px;gap:24px}
+  .yan{position:static}.ust,.serit{padding-left:18px;padding-right:18px}
+  .gun-bas h2{font-size:28px}
+}
+@media (max-width:480px){.iki{grid-template-columns:1fr}}
+/* ortak ekler */
+.giris label{margin-top:16px}
+.giris input{font-size:18px;padding:12px}
+.kisiler{display:grid;gap:8px;margin-top:18px}
+.kisiler button{text-align:left;font-size:18px;padding:14px 16px;font-weight:600}
+.saat{color:var(--soluk)}
+.alt-baslik{font-size:14px;font-weight:600;margin:14px 0 0}
+.alt-baslik+.fotolar{margin-top:6px}
+.yeni{color:var(--bekle)}
+.uyari{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;background:var(--kagit);border:1px solid var(--cizgi);border-radius:4px;padding:10px 12px 10px 18px;margin-bottom:24px}
+.uyari span{margin-right:auto}
+/* telefon ekranı */
+#ekip .ust{position:sticky;top:0;z-index:2;padding:12px 16px}
+#ekip .ust h1{font-size:20px}
+.sekme{display:grid;grid-template-columns:1fr 1fr;max-width:640px;margin:16px auto 0;padding:0 16px}
+.sekme button{min-height:48px;border-radius:0;font-weight:600}
+.sekme button:first-child{border-radius:4px 0 0 4px}.sekme button:last-child{border-radius:0 4px 4px 0;border-left:0}
+.sekme [aria-pressed=true]{background:var(--ana);border-color:var(--ana);color:var(--ana-ustu)}
+#ekipIcerik{max-width:640px;margin:0 auto;padding:22px 16px 60px}
+#ekipIcerik .is-yazi{font-size:18px}
+.buyuk-dg{width:100%;min-height:54px;font-size:18px;margin-top:14px}
+.dar{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+.dar>form,.dar>.ic{padding:22px;display:grid;gap:14px}
+.dar h2{font-size:23px}.dar p{margin:0}
+.dar .cift{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dar .cift button{min-height:52px}
+.satir{display:flex;gap:8px;align-items:center}.satir input{flex:1}
+.kisi-liste{display:grid;border-top:1px solid var(--cizgi)}
+.kisi-liste .satir{border-bottom:1px solid var(--cizgi);padding:6px 0;justify-content:space-between}
+#qr[hidden]{display:none}#qr{background:#fff;padding:14px;justify-self:center;border-radius:4px}#qr svg{display:block;width:250px;height:250px}
+.adres{overflow-wrap:anywhere;font-size:14px}
+/* aylık rapor: yalnızca yazdırırken görünür */
+#rapor{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html.raporla{background:#fff;color:#18272b;color-scheme:light;font-size:10.5pt;line-height:1.4}
+  html.raporla body>*{display:none!important}
+  html.raporla #rapor{display:block!important}
+  #rapor h1{font-size:20pt}#rapor h2{font-size:14pt;margin:8mm 0 2mm;break-after:avoid}#rapor p{margin:1mm 0 0}
+  #rapor table{border-collapse:collapse;width:100%;margin-top:5mm}
+  #rapor th,#rapor td{border-bottom:1px solid #c3cdcf;padding:1.5mm 2mm;text-align:right}#rapor :is(th,td):first-child{text-align:left}
+  #rapor tr:last-child td{font-weight:600}
+  .r-is{display:grid;grid-template-columns:27mm minmax(0,1fr);gap:4mm;border-top:1px solid #c3cdcf;padding:3mm 0;break-inside:avoid}
+  .r-is .r-yazi{white-space:pre-wrap;overflow-wrap:anywhere}#rapor .r-is p:first-child{margin-top:0}.r-is .r-soluk{color:#52646a;font-size:9.5pt}
+  .r-foto{display:flex;flex-wrap:wrap;gap:2mm;margin-top:1.5mm}.r-foto img{height:44mm;max-width:100%;object-fit:contain}
+}
+</style>
+</head>
+<body>
+<main id="giris" class="giris">
+  <h1 id="gBaslik">Günlük İş Takip Paneli</h1>
+  <div id="gIc"></div>
+  <p id="gHata" class="hata" role="alert"></p>
+</main>
+
+<div id="panel" hidden>
+  <header class="ust">
+    <h1>Günlük İş Takip Paneli</h1>
+    <button id="dgCik" class="duz">Çıkış</button><button id="dgRapor">Aylık rapor</button><button id="dgTelefon">Bağlantıyı paylaş</button><button id="dgEkip">Ekip</button>
+    <button id="dgYeni" class="ana">Yeni görev</button>
+  </header>
+  <div id="serit" class="serit" role="status" hidden></div>
+  <div class="govde">
+    <aside class="yan">
+      <div class="ay-bas"><button id="ayGeri" aria-label="Önceki ay">‹</button><h2 id="ayAd"></h2><button id="ayIleri" aria-label="Sonraki ay">›</button></div>
+      <div id="takvim" class="takvim"></div>
+      <div class="suz">
+        <div><label for="ara">Bu ayda ara</label><input id="ara" type="search" placeholder="İş, yer ya da kişi"></div>
+        <div><label for="kisiSuz">Kişi</label><select id="kisiSuz"></select></div>
+        <div><label for="durumSuz">Durum</label><select id="durumSuz"></select></div>
+      </div>
+    </aside>
+    <main>
+      <div class="gun-bas">
+        <div><h2 id="gunAd"></h2><p id="ozet"></p></div>
+        <button id="dgBugun">Bugün</button><button id="dgAy"></button>
+      </div>
+      <div id="uyari" class="uyari" hidden><span id="uyariYazi"></span><button id="dgAcik">Göster</button></div>
+      <div id="icerik"></div>
+    </main>
+  </div>
+</div>
+
+<div id="ekip" hidden>
+  <header class="ust"><h1 id="ekipAd"></h1><button id="dgKisi">Kişiyi değiştir</button></header>
+  <div id="ekipSerit" class="serit" role="status" hidden></div>
+  <div class="sekme"><button id="skBen">Benim işlerim</button><button id="skHerkes">Herkesin işleri</button></div>
+  <main id="ekipIcerik"></main>
+</div>
+
+<dialog id="form" aria-labelledby="formBaslik">
+  <form novalidate>
+    <h2 id="formBaslik"></h2>
+    <div class="iki">
+      <div><label for="fKisi">Kim yapacak?</label><select id="fKisi"></select></div>
+      <div><label for="fTarih">Hangi gün?</label><input id="fTarih" type="date"></div>
+    </div>
+    <div><label for="fYazi">Ne yapılacak?</label><textarea id="fYazi" maxlength="4000"></textarea></div>
+    <div><label for="fYer">Yer ya da makine (isteğe bağlı)</label><input id="fYer" autocomplete="off" maxlength="120"></div>
+    <div><span class="etiket">Açıklayıcı fotoğraf (isteğe bağlı)</span>
+      <div class="birak"><button type="button" id="fEkle">Fotoğraf seç</button><input id="fDosya" type="file" accept="image/*" multiple hidden>
+        <p>Buraya sürükleyebilir ya da Ctrl+V ile yapıştırabilirsiniz.</p><div id="fSecilen" class="secilen"></div></div>
+    </div>
+    <p id="fHata" class="hata" role="alert" hidden></p>
+    <div class="form-alt"><button type="button" id="fSil" class="sil">Görevi sil</button><button type="button" id="fVazgec">Vazgeç</button><button type="submit" id="fKaydet" class="ana">Kaydet</button></div>
+  </form>
+</dialog>
+
+<dialog id="bitir" class="dar" aria-labelledby="bBaslik">
+  <form novalidate>
+    <h2 id="bBaslik">İşi bitir</h2>
+    <p id="bIs"></p>
+    <div class="cift"><button type="button" id="bCek">Fotoğraf çek</button><button type="button" id="bSec">Galeriden seç</button></div>
+    <input id="bKamera" type="file" accept="image/*" capture="environment" hidden><input id="bDosya" type="file" accept="image/*" multiple hidden>
+    <div id="bSecilen" class="secilen"></div>
+    <div><label for="bNot">Not (isteğe bağlı)</label><textarea id="bNot" maxlength="2000"></textarea></div>
+    <p id="bHata" class="hata" role="alert" hidden></p>
+    <button type="submit" id="bGonder" class="ana buyuk-dg">Fotoğrafları gönder ve bitir</button>
+    <button type="button" id="bVazgec">Vazgeç</button>
+  </form>
+</dialog>
+
+<dialog id="ekipDlg" class="dar" aria-labelledby="eBaslik"><div class="ic">
+  <h2 id="eBaslik">Ekip</h2><p>Buradaki adlar telefonda seçilebilir. Çıkarılan kişinin eski işleri silinmez.</p>
+  <form id="eForm" class="satir" novalidate><input id="eAd" aria-label="Ad soyad" placeholder="Ad soyad" maxlength="80" autocomplete="off"><button class="ana">Ekle</button></form>
+  <p id="eHata" class="hata" role="alert" hidden></p><div id="eListe" class="kisi-liste"></div><button id="eKapat">Kapat</button>
+</div></dialog>
+
+<dialog id="telDlg" class="dar" aria-labelledby="tBaslik"><div class="ic">
+  <h2 id="tBaslik">Bağlantıyı paylaş</h2>
+  <p id="tYazi"></p>
+  <div id="qr" hidden></div><p id="tAdres" class="adres" hidden></p>
+  <button id="tKopya" class="ana" hidden>Bağlantıyı kopyala</button><button id="tKapat">Kapat</button>
+</div></dialog>
+
+<dialog id="raporDlg" class="dar" aria-labelledby="rBaslik"><div class="ic">
+  <h2 id="rBaslik">Aylık rapor</h2>
+  <div class="iki"><div><label for="rAy">Ay</label><select id="rAy"></select></div><div><label for="rKisi">Kişi</label><select id="rKisi"></select></div></div>
+  <p id="rOzet" role="status"></p>
+  <div class="secenek"><label><input id="rFoto" type="checkbox" checked>PDF’e fotoğrafları da koy</label></div>
+  <p id="rHata" class="hata" role="alert" hidden></p>
+  <div class="cift"><button id="rPdf" class="ana">PDF ya da yazdır</button><button id="rExcel">Excel indir</button></div>
+  <button id="rKapat">Kapat</button>
+</div></dialog>
+
+<dialog id="onayDlg" class="dar"><div class="ic"><p id="oYazi"></p><div class="form-alt"><button id="oHayir">Vazgeç</button><button id="oEvet" class="ana"></button></div></div></dialog>
+
+<dialog id="buyuk" aria-label="Fotoğraf"><div class="cerceve">
+  <div class="bilgi"><span id="yBilgi"></span><button id="yGeri">Önceki</button><button id="yIleri">Sonraki</button><button id="yKapat">Kapat</button></div><img id="yImg" alt="">
+</div></dialog>
+<div id="bildirim" role="status" hidden></div>
+<section id="rapor"></section>
+
+<script>// Copyright (c) 2009 Kazuhiko Arase
+// Licensed under the MIT license:
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});</script>
+<script>
+(() => {
+'use strict';
+/* ===== AYARLAR ===== */
+const DURUM = { yeni: 'Başlanmadı', devam: 'Devam ediyor', bitti: 'Bitti' };
+const DURUM_RENK = { yeni: 'yeni', devam: 'devam', bitti: 'tamam' };
+const FOTO_ZORUNLU = true;     // iş bitirirken en az bir fotoğraf istenir
+const FOTO_KENAR = 1400, FOTO_KALITE = 0.75, FOTO_EN_COK = 20, YENILEME_SN = 30;
+const KAYIT_DEPOSU = 'is-takip-kayit';   // GitHub'daki gizli deponun adı; sahibi sayfanın adresinden bulunur
+
+/* ===== yardımcılar ===== */
+const $ = id => document.getElementById(id);
+function el(ad, oz, ...cocuk) {
+  const e = document.createElement(ad);
+  for (const [k, v] of Object.entries(oz || {})) { if (k.startsWith('on')) e[k] = v; else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v); }
+  e.append(...cocuk.filter(c => c !== null && c !== undefined && c !== false)); return e;
+}
+const iki = n => String(n).padStart(2, '0');
+const gunKodu = d => `${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}`;
+const bugun = () => gunKodu(new Date());
+const tarihe = s => { const [y, a, g] = s.split('-').map(Number); return new Date(y, a - 1, g || 1); };
+const yaz = (s, o) => tarihe(s).toLocaleDateString('tr-TR', o);
+const ani = z => { const d = new Date(z), s = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); return gunKodu(d) === bugun() ? s : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + s; };
+const kucuk = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
+const TARIH = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const not = {
+  al(k) { try { return localStorage.getItem('isTakip.' + k) || ''; } catch (e) { return ''; } },
+  koy(k, v) { try { v ? localStorage.setItem('isTakip.' + k, v) : localStorage.removeItem('isTakip.' + k); } catch (e) {} }
+};
+class Hata extends Error { constructor(y, kod) { super(y); this.kod = kod; } }
+const hataYazisi = e => e instanceof Hata ? e.message : 'Beklenmeyen bir sorun oldu. Sayfayı yenileyip yeniden deneyin.';
+let bildirimZ;
+function bildir(y) { clearTimeout(bildirimZ); $('bildirim').textContent = y; $('bildirim').hidden = false; bildirimZ = setTimeout(() => { $('bildirim').hidden = true; }, 3500); }
+function onay(yazi, evet) {
+  return new Promise(coz => {
+    const d = $('onayDlg'); let s = false; $('oYazi').textContent = yazi; $('oEvet').textContent = evet;
+    $('oEvet').onclick = () => { s = true; d.close(); }; $('oHayir').onclick = () => d.close(); d.onclose = () => coz(s); d.showModal();
+  });
+}
+
+/* ===== ortak kayıt yeri: GitHub'daki gizli depo =====
+   veri/kisiler.json     ekip listesi
+   veri/2026-12.json     o ay yazılan görevler
+   foto/2026-12/...jpg   fotoğraflar
+   Erişim anahtarı bu dosyada DURMAZ. Yönetici bir kez yazar, ekibe bağlantının # bölümünde gider. */
+const ONEK = 'github_pat_', bekle = ms => new Promise(c => setTimeout(c, ms));
+const b64 = blob => new Promise((coz, red) => { const o = new FileReader(); o.onload = () => coz(o.result.slice(o.result.indexOf(',') + 1)); o.onerror = red; o.readAsDataURL(blob); });
+class Depo {
+  constructor(sahip, ad) { this.sahip = sahip; this.kok = `/repos/${sahip}/${ad}`; this.sifirla(); try { this.otur = JSON.parse(not.al('oturum')) || null; } catch (e) { this.otur = null; } }
+  sifirla() { this.d = new Map(); this.etag = ''; this.liste = null; this.yazilan = new Map(); }
+  get rol() { return this.otur && this.otur.rol; }
+  get baglantiKodu() { return this.otur.t.replace(ONEK, ''); }
+  cikis() { this.otur = null; not.koy('oturum', ''); this.sifirla(); }
+  async ag(yol, o = {}, t) {
+    const son = new AbortController(), z = setTimeout(() => son.abort(), 90000); let c;
+    try {
+      c = await fetch('https://api.github.com' + this.kok + yol, { method: o.yontem || 'GET', cache: 'no-store', signal: son.signal, body: o.govde ? JSON.stringify(o.govde) : undefined,
+        headers: Object.assign({ Authorization: 'Bearer ' + (t || (this.otur && this.otur.t)), Accept: o.ham ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, o.baslik) });
+      if (c.ok) return { kod: c.status, etag: c.headers.get('etag') || '', v: o.blob ? await c.blob() : await c.json() };
+    } catch (e) { throw new Hata('Bağlantı kurulamadı. İnternetinizi denetleyip yeniden deneyin.', 'ag'); } finally { clearTimeout(z); }
+    if ((o.olur || []).includes(c.status)) return { kod: c.status };
+    if (c.status === 401) throw new Hata('Erişim anahtarı geçersiz ya da süresi dolmuş.', 'oturum');
+    if (c.status === 429 || (c.status === 403 && (c.headers.get('x-ratelimit-remaining') === '0' || c.headers.get('retry-after')))) throw new Hata('GitHub kısa süreliğine sınır koydu. Birkaç dakika sonra yeniden deneyin.', 'cok');
+    if (c.status === 403) throw new Hata('Erişim anahtarının yazma izni yok. Anahtarda Contents izni “Read and write” olmalı.', 'yetki');
+    if (c.status === 404) throw new Hata('Kayıt deposuna ulaşılamadı. Deponun adını ve anahtarın bu depoya erişimini denetleyin.', 'yok');
+    throw new Hata(`GitHub işlemi yapamadı (${c.status}). Biraz sonra yeniden deneyin.`, 'sunucu');
+  }
+  async giris(rol, kod) {
+    let t = kod.trim(); if (!/^[A-Za-z0-9_]{20,}$/.test(t)) throw new Hata(rol === 'yonetici' ? 'Bu bir erişim anahtarına benzemiyor. Anahtar github_pat_ ile başlar.' : 'Bağlantı eksik ya da bozuk. Yöneticiden yeniden isteyin.', 'giris');
+    if (!t.startsWith(ONEK) && !t.startsWith('ghp_')) t = ONEK + t;
+    const c = await this.ag('', {}, t);
+    if (c.v.private !== true) throw new Hata('Kayıt deposu herkese açık görünüyor. GitHub’da depoyu Private yapmadan panel kullanılamaz.', 'acik');
+    this.sifirla(); this.otur = { rol, t };
+    try { await this.tazele(); if (rol === 'yonetici' && !this.d.has('veri/kisiler.json')) await this.degistir('veri/kisiler.json', x => x, 'Panel kuruldu'); }
+    catch (e) { this.otur = null; throw e; }
+    not.koy('oturum', JSON.stringify(this.otur));
+  }
+  /* Klasör listesi değişmediyse GitHub 304 döner. Yalnızca değişen dosyalar indirilir. */
+  tazele() { if (!this.surer) this.surer = this.oku().finally(() => { this.surer = null; }); return this.surer; }
+  async oku() {
+    const bas = Date.now(), c = await this.ag('/contents/veri', { olur: [304, 404], baslik: this.etag ? { 'If-None-Match': this.etag } : {} });
+    if (c.kod === 304) return;
+    const l = c.kod === 404 ? [] : c.v.filter(x => x.type === 'file' && x.name.endsWith('.json')); let atlandi = false;
+    await Promise.all(l.map(async x => {
+      const y = this.yazilan.get(x.path), v = this.d.get(x.path); if (v && v.sha === x.sha) return;
+      if (y && (y.an > bas || (Date.now() - y.an < 60000 && y.eskiler.has(x.sha)))) { atlandi = true; return; }     // liste, az önce yazdığımızdan eski
+      const b = await this.ag('/git/blobs/' + x.sha, { ham: true }), y2 = this.yazilan.get(x.path); if (y2 && y2.an > bas) { atlandi = true; return; }
+      this.d.set(x.path, { sha: x.sha, v: b.v });
+    }));
+    this.etag = atlandi ? '' : c.etag || '';
+  }
+  /* Oku, değiştir, yaz. Arada başkası yazdıysa GitHub reddeder; güncel hali okunup değişiklik yeniden uygulanır. */
+  async degistir(yol, f, mesaj) {
+    for (let i = 0; i < 8; i++) {
+      const e = this.d.get(yol), v = f(structuredClone(e ? e.v : {})); if (v === null) return false;
+      const govde = { message: mesaj, content: await b64(new Blob([JSON.stringify(v, null, 1)])) }; if (e) govde.sha = e.sha;
+      const c = await this.ag('/contents/' + yol, { yontem: 'PUT', govde, olur: [409, 422] });
+      if (c.kod < 300) { const y = this.yazilan.get(yol) || { eskiler: new Set() }; if (e) y.eskiler.add(e.sha); y.an = Date.now(); this.yazilan.set(yol, y); this.d.set(yol, { sha: c.v.content.sha, v }); return true; }
+      await bekle(200 + Math.random() * 500 * (i + 1));
+      const g = await this.ag('/contents/' + yol, { olur: [404] });
+      if (g.kod === 404) this.d.delete(yol); else if (!e || g.v.sha !== e.sha) this.d.set(yol, { sha: g.v.sha, v: (await this.ag('/git/blobs/' + g.v.sha, { ham: true })).v });
+    }
+    throw new Hata('Aynı anda çok kişi kaydediyor. Birkaç saniye sonra yeniden deneyin.', 'cakisma');
+  }
+  async kisiler() { await this.tazele(); const k = this.d.get('veri/kisiler.json'); return Object.entries(k ? k.v : {}).map(([id, x]) => ({ id, ad: String(x.ad), aktif: x.aktif !== false })).sort((a, b) => a.ad.localeCompare(b.ad, 'tr')); }
+  kisiEkle(ad) { const id = crypto.randomUUID().slice(0, 8); return this.degistir('veri/kisiler.json', v => { v[id] = { ad, aktif: true }; return v; }, 'Ekip güncellendi'); }
+  kisiDegis(id, y) { return this.degistir('veri/kisiler.json', v => { Object.assign(v[id], y); return v; }, 'Ekip güncellendi'); }
+  async isler(bas, son, bitenDen) {
+    await this.tazele(); const l = [];
+    for (const [yol, { v }] of this.d) if (/^veri\/\d{4}-\d\d\.json$/.test(yol)) for (const [id, r] of Object.entries(v)) if (r && TARIH.test(r.tarih) && DURUM[r.durum] && (r.durum !== 'bitti' || (r.tarih >= bas && r.tarih <= son) || (bitenDen && r.bitti >= bitenDen)))
+      l.push(Object.assign({ yer: '', bitis_notu: '', basladi: null, bitti: null }, r, { id, yazi: String(r.yazi), foto: r.foto || [], bitis_foto: r.bitis_foto || [] }));
+    return l.sort((a, b) => String(a.olusturma).localeCompare(String(b.olusturma)));
+  }
+  is(id, f, mesaj) { return this.degistir(`veri/${id.slice(0, 7)}.json`, v => { if (!v[id]) return null; const r = f(v[id]); if (r === null) return null; if (r) v[id] = r; else delete v[id]; return v; }, mesaj); }
+  async isKaydet(id, y) {
+    if (id) { if (!await this.is(id, r => Object.assign(r, y), 'Görev düzenlendi')) throw new Hata('Bu görev silinmiş. Listeyi yenileyin.', 'silinmis'); return; }
+    const yeni = `${bugun().slice(0, 7)}-${crypto.randomUUID().slice(0, 8)}`;
+    await this.degistir(`veri/${yeni.slice(0, 7)}.json`, v => { v[yeni] = Object.assign({ durum: 'yeni', olusturma: new Date().toISOString() }, y); return v; }, 'Görev eklendi');
+  }
+  isSil(id) { return this.is(id, () => undefined, 'Görev silindi'); }
+  async baslat(id) { return await this.is(id, r => r.durum === 'yeni' ? Object.assign(r, { durum: 'devam', basladi: new Date().toISOString() }) : null, 'İş başladı') ? [1] : []; }
+  async bitir(id, foto, n) { const s = new Date().toISOString(); return await this.is(id, r => r.durum !== 'bitti' ? Object.assign(r, { durum: 'bitti', basladi: r.basladi || s, bitti: s, bitis_foto: foto, bitis_notu: n }) : null, 'İş bitti') ? [1] : []; }
+  async fotoYukle(blob) {
+    const yol = `foto/${bugun().slice(0, 7)}/${crypto.randomUUID()}.jpg`, govde = { message: 'Fotoğraf eklendi', content: await b64(blob) };
+    for (let i = 0; i < 8; i++) { const c = await this.ag('/contents/' + yol, { yontem: 'PUT', govde, olur: [409, 422] }); if (c.kod < 300 || (c.kod === 422 && i)) { fotoSakla(yol, blob); return yol; } await bekle(200 + Math.random() * 500 * (i + 1)); }
+    throw new Hata('Aynı anda çok kişi kaydediyor. Birkaç saniye sonra yeniden deneyin.', 'cakisma');
+  }
+  async fotoAl(yol) {
+    if (!/^foto\/[\w./-]+$/.test(yol) || yol.includes('..')) throw new Hata('Fotoğraf açılamadı', 'yol');
+    try { const c = await caches.open('isTakipFoto'), r = await c.match('/' + yol); if (r) return r.blob(); } catch (e) {}
+    const b = (await this.ag('/contents/' + yol, { ham: true, blob: true })).v.slice(0, undefined, 'image/jpeg'); fotoSakla(yol, b); return b;
+  }
+  async fotoSil() {}                       // GitHub geçmişi zaten saklar; dosya depoda kalır
+}
+/* görülen son 300 fotoğraf cihazda tutulur, yeniden indirilmez */
+async function fotoSakla(yol, blob) { try { const c = await caches.open('isTakipFoto'); await c.put('/' + yol, new Response(blob)); const k = await c.keys(); for (const x of k.slice(0, Math.max(0, k.length - 300))) await c.delete(x); } catch (e) {} }
+
+/* ===== deneme (yalnızca bellekte) ===== */
+class Deneme {
+  constructor() {
+    this.rol = null; this.f = new Map(); const dun = new Date(); dun.setDate(dun.getDate() - 1); const s = new Date().toISOString();
+    this.k = [1, 2, 3].map(n => ({ id: 'k' + n, ad: 'Örnek Kişi ' + n, aktif: true }));
+    this.i = [['k1', bugun(), 'Kaynak bölümündeki malzeme rafını düzenle, raf etiketlerini yenile.', 'Kaynak bölümü', 'devam'], ['k1', bugun(), 'Taşlama tezgâhının koruyucu camını değiştir.', 'Taşlama tezgâhı', 'yeni'],
+      ['k2', bugun(), 'Montaj hattındaki zemin çizgilerini boya.', 'Montaj hattı', 'bitti'], ['k3', gunKodu(dun), 'Takım dolabını say, eksik anahtarları listele.', 'Takım dolabı', 'yeni']]
+      .map(([kisi_id, tarih, yazi, yer, durum], n) => ({ id: 'i' + n, kisi_id, tarih, yazi, yer, durum, foto: [], bitis_foto: [], bitis_notu: durum === 'bitti' ? 'Boya kuruyana kadar geçiş kapalı.' : '', basladi: durum === 'yeni' ? null : s, bitti: durum === 'bitti' ? s : null, olusturma: s + n }));
+  }
+  async giris(rol) { this.rol = rol; } cikis() { this.rol = null; }
+  async kisiler() { return structuredClone(this.k).sort((a, b) => a.ad.localeCompare(b.ad, 'tr')); }
+  async kisiEkle(ad) { this.k.push({ id: 'k' + Date.now(), ad, aktif: true }); }
+  async kisiDegis(id, v) { Object.assign(this.k.find(x => x.id === id), v); }
+  async isler(b, s, bd) { return structuredClone(this.i.filter(r => r.durum !== 'bitti' || (r.tarih >= b && r.tarih <= s) || (bd && r.bitti >= bd))); }
+  async isKaydet(id, v) { let r = this.i.find(x => x.id === id); if (!r) { r = { id: 'i' + Date.now(), durum: 'yeni', foto: [], bitis_foto: [], bitis_notu: '', basladi: null, bitti: null, olusturma: new Date().toISOString() }; this.i.push(r); } return Object.assign(r, v); }
+  async isSil(id) { this.i = this.i.filter(x => x.id !== id); }
+  async baslat(id) { return [Object.assign(this.i.find(x => x.id === id), { durum: 'devam', basladi: new Date().toISOString() })]; }
+  async bitir(id, f, n) { return [Object.assign(this.i.find(x => x.id === id), { durum: 'bitti', bitti: new Date().toISOString(), bitis_foto: f, bitis_notu: n })]; }
+  async fotoYukle(b) { const y = 'd' + this.f.size; this.f.set(y, b); return y; } async fotoAl(y) { return this.f.get(y); } async fotoSil() {}
+}
+
+/* ===== durum ===== */
+const sahip = /^[a-z0-9-]+\.github\.io$/i.test(location.hostname) ? location.hostname.split('.')[0] : '';
+const deneme = !sahip;                     // bilgisayardan açılan dosya, örnek kayıtlarla çalışır
+const depo = deneme ? new Deneme() : new Depo(sahip, KAYIT_DEPOSU);
+let kisiler = [], isler = [], seciliGun = bugun(), ay = seciliGun.slice(0, 7), gorunum = 'gun', sekme = 'ben', ben = '', okuma = 0, sonIz = '';
+const kisiAd = id => (kisiler.find(k => k.id === id) || { ad: 'Bilinmeyen' }).ad;
+const urller = new Map();
+function fotoUrl(yol) {
+  if (!urller.has(yol)) { const s = depo.fotoAl(yol).then(b => URL.createObjectURL(b)); s.catch(() => urller.delete(yol)); urller.set(yol, s); }
+  return urller.get(yol);
+}
+const gozcu = new IntersectionObserver(gs => { for (const g of gs) if (g.isIntersecting) {
+  gozcu.unobserve(g.target); const b = g.target;
+  fotoUrl(b.dataset.yol).then(u => b.replaceChildren(el('img', { src: u, alt: b.dataset.ad })), () => { b.textContent = 'Fotoğraf açılamadı'; });
+} }, { rootMargin: '300px' });
+
+/* ===== giriş ===== */
+function goster(id) { for (const x of ['giris', 'panel', 'ekip']) $(x).hidden = x !== id; }
+function girisEkrani(rol, hata) {
+  goster('giris'); $('gBaslik').textContent = 'Günlük İş Takip Paneli'; $('gHata').textContent = hata || '';
+  if (deneme) {
+    $('gIc').replaceChildren(el('p', {}, 'Deneme sürümü. Kayıtlar örnektir, yazdıklarınız sayfa kapanınca silinir.'),
+      el('div', { class: 'dugmeler' }, el('button', { class: 'ana', onclick: () => girisYap('yonetici') }, 'Yönetici ekranını aç'), el('button', { onclick: () => girisYap('ekip') }, 'Telefon ekranını aç'))); return;
+  }
+  if (rol !== 'yonetici') { $('gIc').replaceChildren(el('p', {}, 'Yöneticinin gönderdiği bağlantıya dokunarak girin.'), el('button', { class: 'duz', onclick: () => girisEkrani('yonetici') }, 'Yönetici girişi')); return; }
+  const kod = el('input', { id: 'gKod', type: 'password', autocomplete: 'off' }), dg = el('button', { class: 'ana buyuk-dg' }, 'Giriş yap');
+  const f = el('form', { novalidate: '' }, el('label', { for: 'gKod' }, 'Erişim anahtarı'), kod, dg);
+  f.onsubmit = async e => { e.preventDefault(); if (!kod.value.trim()) { $('gHata').textContent = 'Erişim anahtarını yapıştırın.'; return; } dg.disabled = true; dg.textContent = 'Giriş yapılıyor…'; await girisYap('yonetici', kod.value); dg.disabled = false; dg.textContent = 'Giriş yap'; };
+  $('gIc').replaceChildren(el('p', {}, 'GitHub’dan aldığınız anahtarı bir kez yapıştırın. Bu tarayıcıda hatırlanır.'), f); kod.focus();
+}
+async function girisYap(rol, kod) { $('gHata').textContent = ''; try { await depo.giris(rol, kod); await ac(); } catch (e) { $('gHata').textContent = hataYazisi(e); } }
+const kapandi = () => depo.rol === 'yonetici' ? 'Erişim anahtarının süresi dolmuş ya da iptal edilmiş. GitHub’dan yeni anahtar alıp yapıştırın.' : 'Bağlantının süresi dolmuş ya da iptal edilmiş. Yöneticiden yeni bağlantı isteyin.';
+function cik(hata) { const r = depo.rol; okuma++; depo.cikis(); isler = []; sonIz = ''; urller.forEach(p => p.then(URL.revokeObjectURL, () => {})); urller.clear(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); girisEkrani(r || 'ekip', hata); }
+async function ac() {
+  isler = []; sonIz = '';
+  if (depo.rol === 'yonetici') { goster('panel'); yoneticiCiz(); await yenile(); return; }
+  try { kisiler = await depo.kisiler(); } catch (e) { if (e.kod === 'oturum') return cik(kapandi()); goster('giris'); $('gIc').replaceChildren(el('div', { class: 'dugmeler' }, el('button', { class: 'ana', onclick: ac }, 'Yeniden dene'))); $('gHata').textContent = hataYazisi(e); return; }
+  $('gHata').textContent = '';
+  ben = not.al('ben'); if (!kisiler.some(k => k.id === ben && k.aktif)) kisiSec(); else { goster('ekip'); ekipCiz(); await yenile(); }
+}
+function kisiSec() {
+  goster('giris'); $('gBaslik').textContent = 'Adınızı seçin';
+  const a = kisiler.filter(k => k.aktif);
+  $('gIc').replaceChildren(a.length ? el('div', { class: 'kisiler' }, ...a.map(k => el('button', { onclick: () => { ben = k.id; not.koy('ben', k.id); sekme = 'ben'; sonIz = ''; goster('ekip'); ekipCiz(); yenile(); } }, k.ad))) : el('p', {}, 'Henüz ad eklenmemiş. Yönetici, bilgisayarda Ekip düğmesinden adları eklemeli.'),
+    el('button', { class: 'duz', style: 'margin-top:16px', onclick: () => a.length ? cik() : ac() }, a.length ? 'Çıkış yap' : 'Yeniden dene'));
+}
+
+/* ===== okuma ===== */
+async function yenile() {
+  const no = ++okuma, y = depo.rol === 'yonetici'; if (!depo.rol) return;
+  try {
+    const son = new Date(tarihe(ay).getFullYear(), tarihe(ay).getMonth() + 1, 0), gb = new Date(); gb.setHours(0, 0, 0, 0);
+    const [k, i] = await Promise.all([depo.kisiler(), y ? depo.isler(ay + '-01', gunKodu(son)) : depo.isler(bugun(), bugun(), gb.toISOString())]);
+    if (no !== okuma) return;
+    serit(''); const iz = ay + bugun() + JSON.stringify([k, i]); if (iz === sonIz) return;
+    sonIz = iz; kisiler = k; isler = i; y ? yoneticiCiz() : ekipCiz();
+  } catch (e) { if (no !== okuma) return; if (e.kod === 'oturum') cik(kapandi()); else serit(hataYazisi(e) + ' Ekrandaki liste eski olabilir.'); }
+}
+function serit(h) { const y = h || (deneme ? 'Deneme: kayıtlar örnektir, sayfa kapanınca silinir.' : ''); for (const s of ['serit', 'ekipSerit']) { $(s).textContent = y; $(s).hidden = !y; } }
+
+/* ===== iş satırı ===== */
+function fotoSatiri(baslik, r, fs) { return fs.length ? [baslik && el('p', { class: 'alt-baslik' }, baslik), el('div', { class: 'fotolar' }, ...fs.map((y, i) => el('button', { class: 'foto', 'data-yol': y, 'data-ad': `${kisiAd(r.kisi_id)}, fotoğraf ${i + 1}`, onclick: () => buyut(fs, i, kisiAd(r.kisi_id)) }, 'Yükleniyor…')))] : []; }
+function isSatiri(r, { ad, gun, dugmeler } = {}) {
+  const zaman = r.durum === 'bitti' && r.bitti ? 'Bitiş ' + ani(r.bitti) : r.durum === 'devam' && r.basladi ? 'Başlangıç ' + ani(r.basladi) : '';
+  return el('article', { class: 'is' },
+    el('div', { class: 'is-ust' }, ad && el('b', {}, kisiAd(r.kisi_id)), el('span', { class: 'durum ' + DURUM_RENK[r.durum] }, DURUM[r.durum] || r.durum), zaman && el('span', { class: 'saat' }, zaman), r.yer && el('span', {}, r.yer), gun && el('span', {}, yaz(r.tarih, { day: 'numeric', month: 'long' }))),
+    el('p', { class: 'is-yazi' }, r.yazi), ...fotoSatiri('', r, r.foto),
+    r.bitis_notu && el('p', { class: 'alt-baslik' }, 'Bitiş notu'), r.bitis_notu && el('p', { class: 'is-yazi', style: 'margin:0' }, r.bitis_notu),
+    ...fotoSatiri('Bitiş fotoğrafları', r, r.bitis_foto), ...(dugmeler || []));
+}
+function grup(baslik, satirlar) { return el('section', { class: 'grup' }, el('h3', {}, baslik), el('div', { class: 'liste' }, ...satirlar)); }
+function doldur(kap, cocuk) { gozcu.disconnect(); kap.replaceChildren(...cocuk); kap.querySelectorAll('.foto').forEach(f => gozcu.observe(f)); }
+function grupla(l, f) { const m = new Map(); for (const r of l) { const k = f(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return [...m]; }
+
+/* ===== telefon ekranı ===== */
+function ekipCiz() {
+  serit(''); $('ekipAd').textContent = kisiAd(ben);
+  const benim = isler.filter(r => r.kisi_id === ben), acik = benim.filter(r => r.durum !== 'bitti').length;
+  $('skBen').textContent = acik ? `Benim işlerim (${acik})` : 'Benim işlerim';
+  $('skBen').setAttribute('aria-pressed', sekme === 'ben'); $('skHerkes').setAttribute('aria-pressed', sekme !== 'ben');
+  const gunlu = r => r.tarih !== bugun(), sira = (a, b) => a.tarih.localeCompare(b.tarih);
+  if (sekme === 'ben') {
+    const g = [['Devam eden', 'devam'], ['Yapılacak', 'yeni'], ['Bugün bitenler', 'bitti']].map(([b, d]) => [b, benim.filter(r => r.durum === d).sort(sira)]).filter(x => x[1].length);
+    doldur($('ekipIcerik'), g.length ? g.map(([b, rs]) => grup(b, rs.map(r => isSatiri(r, { gun: gunlu(r), dugmeler: r.durum === 'bitti' ? [] : [r.durum === 'yeni' ? el('button', { class: 'ana buyuk-dg', onclick: e => baslat(r, e.target) }, 'İşe başla') : el('button', { class: 'ana buyuk-dg', onclick: () => bitirAc(r) }, 'İşi bitir')] })))) : [el('div', { class: 'bos' }, el('p', {}, 'Size verilmiş iş yok.'), el('button', { onclick: yenile }, 'Yenile'))]);
+  } else {
+    const g = grupla([...isler].sort(sira), r => kisiAd(r.kisi_id)).sort((a, b) => a[0].localeCompare(b[0], 'tr'));
+    doldur($('ekipIcerik'), g.length ? g.map(([k, rs]) => grup(k, rs.map(r => isSatiri(r, { gun: gunlu(r) })))) : [el('div', { class: 'bos' }, el('p', {}, 'Bugün için verilmiş iş yok.'))]);
+  }
+}
+async function baslat(r, dg) {
+  dg.disabled = true; dg.textContent = 'Başlatılıyor…';
+  try { const s = await depo.baslat(r.id); bildir(s.length ? 'İş başladı' : 'Bu görev değişmiş, liste yenilendi'); await yenile(); }
+  catch (e) { if (e.kod === 'oturum') return cik(kapandi()); bildir(hataYazisi(e)); }
+  sonIz = ''; ekipCiz();
+}
+$('skBen').onclick = () => { sekme = 'ben'; ekipCiz(); }; $('skHerkes').onclick = () => { sekme = 'herkes'; ekipCiz(); };
+$('dgKisi').onclick = () => kisiSec();
+
+/* ===== fotoğraf seçici (iki formda ortak): {yol} yüklenmiş, {blob} yeni ===== */
+async function kucult(dosya, kenar = FOTO_KENAR) {
+  const b = await createImageBitmap(dosya), o = Math.min(1, kenar / Math.max(b.width, b.height)), c = el('canvas');
+  c.width = Math.max(1, Math.round(b.width * o)); c.height = Math.max(1, Math.round(b.height * o));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close();
+  return new Promise((coz, red) => c.toBlob(v => v ? coz(v) : red(new Error('foto')), 'image/jpeg', FOTO_KALITE));
+}
+function secici(kap, hata, dugmeler, kaydet, kaydetYazi) {
+  const s = { l: [], mesgul: false, degisti: false, no: 0 };
+  s.hata = y => { $(hata).textContent = y || ''; $(hata).hidden = !y; };
+  s.kilit = (m, y) => { s.mesgul = m; for (const d of dugmeler.concat(kaydet)) $(d).disabled = m; $(kaydet).textContent = m ? y : kaydetYazi; };
+  s.ciz = () => $(kap).replaceChildren(...s.l.map((f, i) => {
+    const im = el('img', { alt: `Fotoğraf ${i + 1}` }); if (f.blob) im.src = f.url || (f.url = URL.createObjectURL(f.blob)); else fotoUrl(f.yol).then(u => { im.src = u; }, () => {});
+    return el('div', {}, im, el('button', { type: 'button', 'aria-label': `${i + 1}. fotoğrafı çıkar`, onclick: () => { if (s.mesgul) return; s.l = s.l.filter(x => x !== f); s.degisti = true; s.ciz(); } }, '×'));
+  }));
+  s.sifirla = yollar => { s.l.forEach(f => f.url && URL.revokeObjectURL(f.url)); s.l = yollar.map(yol => ({ yol })); s.degisti = false; s.no++; s.hata(''); s.ciz(); };
+  s.ekle = async dosyalar => {
+    const ds = [...dosyalar]; if (!ds.length || s.mesgul) return; const no = s.no, olmayan = []; let fazla = false; s.hata(''); s.kilit(true, 'Fotoğraf hazırlanıyor…'); s.degisti = true;
+    for (const d of ds) { if (s.l.length >= FOTO_EN_COK) { fazla = true; break; } try { const blob = await kucult(d); if (no === s.no) s.l.push({ blob }); } catch (e) { olmayan.push(d.name); } }
+    s.kilit(false); s.ciz();
+    if (olmayan.length) s.hata('Açılamayan fotoğraf: ' + olmayan.join(', ') + '. JPG olarak yeniden deneyin.'); else if (fazla) s.hata(`Bir işe en çok ${FOTO_EN_COK} fotoğraf eklenebilir.`);
+  };
+  s.yukle = async () => { const yeni = s.l.filter(f => !f.yol); let n = 0; for (const f of yeni) { $(kaydet).textContent = `Fotoğraf gönderiliyor ${++n}/${yeni.length}…`; f.yol = await depo.fotoYukle(f.blob); } return s.l.map(f => f.yol); };  // yarıda kalırsa gönderilenler yeniden gönderilmez
+  s.girdi = id => { $(id).onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await s.ekle(f); }; };
+  return s;
+}
+async function kapat(dlg, s) { if (s.mesgul) return; if (s.degisti && !await onay('Girdikleriniz kaydedilmedi. Kapatılsın mı?', 'Kapat')) return; s.degisti = false; $(dlg).close(); }
+function escBagla(dlg, s) { $(dlg).addEventListener('cancel', e => { e.preventDefault(); }); $(dlg).addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); kapat(dlg, s); } }); $(dlg).addEventListener('input', () => { s.degisti = true; }); }
+
+/* ===== işi bitir ===== */
+let bitirilen = null;
+const bs = secici('bSecilen', 'bHata', ['bCek', 'bSec', 'bVazgec'], 'bGonder', 'Fotoğrafları gönder ve bitir');
+bs.girdi('bKamera'); bs.girdi('bDosya'); escBagla('bitir', bs);
+$('bCek').onclick = () => $('bKamera').click(); $('bSec').onclick = () => $('bDosya').click(); $('bVazgec').onclick = () => kapat('bitir', bs);
+function bitirAc(r) { bitirilen = r; $('bIs').textContent = r.yazi; $('bNot').value = ''; bs.sifirla([]); $('bitir').showModal(); }
+$('bitir').querySelector('form').onsubmit = async e => {
+  e.preventDefault(); if (bs.mesgul) return; if (FOTO_ZORUNLU && !bs.l.length) { bs.hata('Bitirmek için en az bir fotoğraf ekleyin.'); return; }
+  bs.hata(''); bs.kilit(true, 'Gönderiliyor…');
+  try { const s = await depo.bitir(bitirilen.id, await bs.yukle(), $('bNot').value.trim()); bs.degisti = false; $('bitir').close(); bildir(s.length ? 'İş bitti, fotoğraflar gönderildi' : 'Bu görev zaten bitmiş ya da silinmiş'); await yenile(); }
+  catch (h) { bs.hata('Gönderilemedi. ' + hataYazisi(h)); } finally { bs.kilit(false); }
+};
+
+/* ===== yönetici ekranı ===== */
+function secenekler(sel, liste, hepsi) { const v = sel.value; sel.replaceChildren(el('option', { value: '' }, hepsi), ...liste.map(([k, ad]) => el('option', { value: k }, ad))); sel.value = v; if (sel.selectedIndex < 0) sel.value = ''; }
+function suzulen() { const a = kucuk($('ara').value.trim()), k = $('kisiSuz').value, d = $('durumSuz').value; return isler.filter(r => (!k || r.kisi_id === k) && (!d || r.durum === d) && (!a || kucuk([r.yazi, r.yer, r.bitis_notu, kisiAd(r.kisi_id)].join(' ')).includes(a))); }
+function yoneticiCiz() {
+  serit('');
+  secenekler($('kisiSuz'), kisiler.map(k => [k.id, k.ad]), 'Herkes'); secenekler($('durumSuz'), Object.entries(DURUM), 'Tüm durumlar');
+  const tum = suzulen(), hepsi = tum.filter(r => r.tarih.startsWith(ay)), sayi = {}; for (const r of hepsi) sayi[r.tarih] = (sayi[r.tarih] || 0) + 1;
+  $('ayAd').textContent = yaz(ay, { month: 'long', year: 'numeric' });
+  const ilk = tarihe(ay), bosluk = (ilk.getDay() + 6) % 7, son = new Date(ilk.getFullYear(), ilk.getMonth() + 1, 0).getDate();
+  const kutu = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(g => el('span', {}, g)); for (let i = 0; i < bosluk; i++) kutu.push(el('i'));
+  for (let g = 1; g <= son; g++) { const k = `${ay}-${iki(g)}`, n = sayi[k] || 0; kutu.push(el('button', { class: 'gun' + (n ? ' dolu' : '') + (k === bugun() ? ' bugun' : ''), 'data-gun': k, 'aria-pressed': String(gorunum === 'gun' && k === seciliGun), 'aria-label': `${yaz(k, { day: 'numeric', month: 'long' })}, ${n} iş`, onclick: () => { seciliGun = k; gorunum = 'gun'; yoneticiCiz(); } }, String(g), n ? el('small', {}, `${n} iş`) : null)); }
+  const odak = document.activeElement && document.activeElement.dataset.gun; $('takvim').replaceChildren(...kutu); if (odak) { const b = $('takvim').querySelector(`[data-gun="${odak}"]`); if (b) b.focus(); }
+
+  const geciken = isler.filter(r => r.durum !== 'bitti' && r.tarih < bugun());
+  $('uyari').hidden = !geciken.length || gorunum === 'acik'; $('uyariYazi').textContent = `Önceki günlerden bitmemiş ${geciken.length} iş var.`;
+  const l = gorunum === 'gun' ? hepsi.filter(r => r.tarih === seciliGun) : gorunum === 'ay' ? hepsi : tum.filter(r => r.durum !== 'bitti' && r.tarih < bugun());
+  $('gunAd').textContent = gorunum === 'gun' ? yaz(seciliGun, { day: 'numeric', month: 'long', weekday: 'long' }) : gorunum === 'ay' ? $('ayAd').textContent : 'Önceki günlerden bitmemiş işler';
+  const n = d => l.filter(r => r.durum === d).length;
+  $('ozet').textContent = l.length ? `${l.length} iş: ${n('bitti')} bitti, ${n('devam')} devam ediyor, ${n('yeni')} başlanmadı` : 'Görev yok';
+  $('dgAy').textContent = gorunum === 'ay' ? 'Tek günü göster' : 'Tüm ayı göster';
+  const g = grupla(l, r => gorunum === 'gun' ? kisiAd(r.kisi_id) : r.tarih).sort((a, b) => gorunum === 'gun' ? a[0].localeCompare(b[0], 'tr') : b[0].localeCompare(a[0]));
+  doldur($('icerik'), g.length ? g.map(([k, rs]) => grup(gorunum === 'gun' ? k : yaz(k, { day: 'numeric', month: 'long', weekday: 'long' }), rs.map(r => {
+    const s = isSatiri(r, { ad: gorunum !== 'gun' }), i = el('span', { class: 'islem' }); if (r.durum === 'bitti') i.append(el('button', { class: 'duz', onclick: () => yenidenAc(r) }, 'Yeniden aç'));
+    i.append(el('button', { class: 'duz', 'aria-label': 'Düzenle: ' + r.yazi.slice(0, 60), onclick: () => formAc(r) }, 'Düzenle')); s.firstChild.append(i); return s;
+  }))) : [bos()]);
+}
+function bos() {
+  if (!kisiler.some(k => k.aktif)) return el('div', { class: 'bos' }, el('p', {}, 'Önce görev vereceğiniz kişileri ekleyin.'), el('button', { class: 'ana', onclick: ekipAc }, 'Kişi ekle'));
+  const z = $('ara').value.trim() || $('kisiSuz').value || $('durumSuz').value;
+  return el('div', { class: 'bos' }, el('p', {}, z ? 'Aramaya ve seçimlere uyan iş yok.' : gorunum === 'acik' ? 'Bitmemiş iş kalmadı.' : gorunum === 'ay' ? 'Bu ay için görev yazılmadı.' : 'Bu gün için görev yazılmadı.'),
+    z ? el('button', { onclick: () => { $('ara').value = $('kisiSuz').value = $('durumSuz').value = ''; yoneticiCiz(); } }, 'Aramayı temizle') : gorunum !== 'acik' && el('button', { onclick: () => formAc() }, 'Yeni görev'));
+}
+async function yenidenAc(r) {
+  if (!await onay('İş yeniden “Devam ediyor” olsun mu? Gönderilen fotoğraflar, iş yeniden bitirilince yenileriyle değişir.', 'Yeniden aç')) return;
+  try { await depo.isKaydet(r.id, { durum: 'devam', bitti: null }); await yenile(); bildir('İş yeniden açıldı'); } catch (e) { bildir(hataYazisi(e)); }
+}
+/* görev formu */
+let duzenlenen = null;
+const fs = secici('fSecilen', 'fHata', ['fEkle', 'fSil', 'fVazgec'], 'fKaydet', 'Kaydet');
+fs.girdi('fDosya'); escBagla('form', fs); $('fEkle').onclick = () => $('fDosya').click(); $('fVazgec').onclick = () => kapat('form', fs);
+$('form').addEventListener('paste', e => { const f = [...e.clipboardData.files].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); fs.ekle(f); } });
+$('form').addEventListener('drop', e => { e.preventDefault(); fs.ekle(e.dataTransfer.files); });
+window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => e.preventDefault());
+function formAc(r) {
+  const a = kisiler.filter(k => k.aktif || (r && k.id === r.kisi_id)); if (!a.length) { ekipAc(); return; }
+  duzenlenen = r || null; $('formBaslik').textContent = r ? 'Görevi düzenle' : 'Yeni görev';
+  secenekler($('fKisi'), a.map(k => [k.id, k.ad]), 'Kişi seçin'); $('fKisi').value = r ? r.kisi_id : $('kisiSuz').value;  if ($('fKisi').selectedIndex < 0) $('fKisi').value = '';
+  $('fTarih').value = r ? r.tarih : gorunum === 'gun' ? seciliGun : bugun(); $('fYazi').value = r ? r.yazi : ''; $('fYer').value = r ? r.yer : ''; $('fSil').hidden = !r;
+  fs.sifirla(r ? r.foto : []); $('form').showModal(); ($('fKisi').value ? $('fYazi') : $('fKisi')).focus();
+}
+$('form').querySelector('form').onsubmit = async e => {
+  e.preventDefault(); if (fs.mesgul) return; const v = { kisi_id: $('fKisi').value, tarih: $('fTarih').value, yazi: $('fYazi').value.trim(), yer: $('fYer').value.trim() };
+  if (!v.kisi_id) { fs.hata('Görevi kimin yapacağını seçin.'); $('fKisi').focus(); return; } if (!TARIH.test(v.tarih)) { fs.hata('Tarihi seçin.'); $('fTarih').focus(); return; } if (!v.yazi) { fs.hata('Yapılacak işi yazın.'); $('fYazi').focus(); return; }
+  fs.hata(''); fs.kilit(true, 'Kaydediliyor…');
+  try {
+    v.foto = await fs.yukle(); await depo.isKaydet(duzenlenen && duzenlenen.id, v);
+    const cikan = duzenlenen ? duzenlenen.foto.filter(y => !v.foto.includes(y)) : []; if (cikan.length) depo.fotoSil(cikan).catch(() => {});
+    fs.degisti = false; $('form').close(); if (gorunum === 'gun') { seciliGun = v.tarih; ay = v.tarih.slice(0, 7); } await yenile(); yoneticiCiz(); bildir('Kaydedildi');
+  } catch (h) { fs.hata('Kaydedilemedi. ' + hataYazisi(h)); } finally { fs.kilit(false); }
+};
+$('fSil').onclick = async () => {
+  const r = duzenlenen; if (!await onay('Görev panelden silinsin mi?', 'Görevi sil')) return; fs.kilit(true, 'Kaydet');
+  try { await depo.isSil(r.id); const f = r.foto.concat(r.bitis_foto); if (f.length) depo.fotoSil(f).catch(() => {}); fs.degisti = false; $('form').close(); await yenile(); bildir('Görev silindi'); } catch (h) { fs.hata('Silinemedi. ' + hataYazisi(h)); } finally { fs.kilit(false); }
+};
+/* ekip listesi */
+const eHata = y => { $('eHata').textContent = y || ''; $('eHata').hidden = !y; };
+function ekipListe() { $('eListe').replaceChildren(...kisiler.filter(k => k.aktif).map(k => el('div', { class: 'satir' }, k.ad, el('button', { class: 'duz', 'aria-label': 'Çıkar: ' + k.ad, onclick: () => kisiIs(() => depo.kisiDegis(k.id, { aktif: false })) }, 'Çıkar')))); }
+async function kisiIs(f) { eHata(''); try { await f(); kisiler = await depo.kisiler(); sonIz = ''; ekipListe(); yoneticiCiz(); } catch (e) { eHata(hataYazisi(e)); } }
+function ekipAc() { eHata(''); ekipListe(); $('ekipDlg').showModal(); $('eAd').focus(); }
+$('eForm').onsubmit = async e => {
+  e.preventDefault(); const ad = $('eAd').value.trim().replace(/\s+/g, ' '); if (!ad) { eHata('Adı yazın.'); return; }
+  const v = kisiler.find(k => kucuk(k.ad) === kucuk(ad)); if (v && v.aktif) { eHata('Bu ad zaten listede.'); return; } $('eAd').value = ''; await kisiIs(() => v ? depo.kisiDegis(v.id, { aktif: true }) : depo.kisiEkle(ad)); $('eAd').focus();
+};
+$('eKapat').onclick = () => $('ekipDlg').close(); $('dgEkip').onclick = ekipAc;
+/* bağlantıyı paylaş: anahtar adresin # bölümünde taşınır, bu bölüm sunucuya gönderilmez */
+$('dgTelefon').onclick = () => {
+  $('qr').hidden = $('tAdres').hidden = $('tKopya').hidden = deneme;
+  $('tYazi').textContent = deneme ? 'Panel internete yüklenince ekibe göndereceğiniz bağlantı burada oluşur.' : 'Bu bağlantıyı yalnızca ekibe gönderin. Bağlantıyı alan herkes görevleri ve fotoğrafları görebilir, değiştirebilir.';
+  if (!deneme) { const adres = location.origin + location.pathname + '#' + depo.baglantiKodu, q = qrcode(0, 'L'); q.addData(adres); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('tAdres').textContent = adres; }
+  $('telDlg').showModal();
+};
+$('tKopya').onclick = () => navigator.clipboard.writeText($('tAdres').textContent).then(() => { $('tKopya').textContent = 'Kopyalandı'; setTimeout(() => { $('tKopya').textContent = 'Bağlantıyı kopyala'; }, 2500); }, () => {});
+$('tKapat').onclick = () => $('telDlg').close();
+
+/* ===== aylık rapor: PDF (yazdırma) ve Excel ===== */
+let rL = [], rNo = 0;
+const ayYaz = k => yaz(k, { month: 'long', year: 'numeric' });
+const tamAn = z => z ? new Date(z).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+const sayim = l => [l.length, ...['bitti', 'devam', 'yeni'].map(d => l.filter(r => r.durum === d).length)];
+const raporAdi = () => `İş raporu ${ayYaz($('rAy').value)}${$('rKisi').value ? ' ' + kisiAd($('rKisi').value) : ''}`.replace(/[\\/:*?"<>|]/g, ' ');
+const rHata = y => { $('rHata').textContent = y || ''; $('rHata').hidden = !y; };
+function rKilit(m, y) { for (const d of ['rAy', 'rKisi', 'rFoto']) $(d).disabled = m; for (const d of ['rPdf', 'rExcel']) $(d).disabled = m || !rL.length; $('rPdf').textContent = y || 'PDF ya da yazdır'; }
+function raporAc() {
+  const b = tarihe(bugun()), aylar = [...new Set([ay, ...Array.from({ length: 12 }, (_, i) => gunKodu(new Date(b.getFullYear(), b.getMonth() - i, 1)).slice(0, 7))])].sort().reverse();
+  $('rAy').replaceChildren(...aylar.map(k => el('option', { value: k }, ayYaz(k)))); $('rAy').value = ay;
+  $('rKisi').value = ''; secenekler($('rKisi'), kisiler.map(k => [k.id, k.ad]), 'Herkes'); $('rKisi').value = $('kisiSuz').value;
+  $('raporDlg').showModal(); raporOku();
+}
+/* Rapora, tarihi o ayda olan işler girer. */
+async function raporOku() {
+  const no = ++rNo, a = $('rAy').value, k = $('rKisi').value; rL = []; rHata(''); $('rOzet').textContent = 'İşler okunuyor…'; rKilit(false);
+  try {
+    const l = (await depo.isler(a + '-01', a + '-31')).filter(r => r.tarih.startsWith(a) && (!k || r.kisi_id === k)); if (no !== rNo) return;
+    rL = l.sort((x, y) => kisiAd(x.kisi_id).localeCompare(kisiAd(y.kisi_id), 'tr') || x.tarih.localeCompare(y.tarih));
+    const [t, b, d, y] = sayim(rL); $('rOzet').textContent = t ? `${t} iş: ${b} bitti, ${d} devam ediyor, ${y} başlanmadı` : 'Bu seçimde iş yok.'; rKilit(false);
+  } catch (e) { if (no !== rNo) return; if (e.kod === 'oturum') return cik(kapandi()); $('rOzet').textContent = ''; rHata(hataYazisi(e)); }
+}
+async function raporPdf() {
+  const no = ++rNo, l = rL, f = new Map(), url = []; let acilmayan = 0; rHata('');
+  if ($('rFoto').checked) {
+    const yollar = [...new Set(l.flatMap(r => r.foto.concat(r.bitis_foto)))]; let n = 0; const sira = yollar.slice();
+    rKilit(true, yollar.length ? `Fotoğraflar hazırlanıyor 0/${yollar.length}` : '');
+    const birak = () => url.forEach(u => URL.revokeObjectURL(u));
+    await Promise.all([1, 2, 3, 4].map(async () => { while (sira.length && no === rNo) { const y = sira.shift();
+      try { const u = URL.createObjectURL(await kucult(await depo.fotoAl(y), 900)); url.push(u); const im = new Image(); im.src = u; await im.decode(); f.set(y, u); } catch (e) { acilmayan++; }
+      if (no === rNo) rKilit(true, `Fotoğraflar hazırlanıyor ${++n}/${yollar.length}`); } }));
+    if (no !== rNo) { birak(); return; }
+  }
+  rKilit(false);
+  if (acilmayan && !await onay(`${acilmayan} fotoğraf açılamadı. Rapor onlar olmadan hazırlansın mı?`, 'Devam et')) { url.forEach(u => URL.revokeObjectURL(u)); return; }
+  const k = $('rKisi').value, foto = (b, ys) => { const v = ys.filter(y => f.has(y)); return v.length ? [el('p', { class: 'r-soluk' }, b), el('div', { class: 'r-foto' }, ...v.map(y => el('img', { src: f.get(y), alt: '' })))] : []; };
+  const kisiL = grupla(l, r => r.kisi_id), satir = (ad, s, h = 'td') => el('tr', {}, el(h, {}, ad), ...s.map(x => el(h, {}, String(x))));
+  $('rapor').replaceChildren(el('h1', {}, `Aylık iş raporu, ${ayYaz($('rAy').value)}`), el('p', {}, `${k ? kisiAd(k) : 'Tüm ekip'}. Hazırlandığı gün: ${yaz(bugun(), { day: 'numeric', month: 'long', year: 'numeric' })}`),
+    el('table', {}, el('thead', {}, satir('Kişi', ['Toplam iş', 'Bitti', 'Devam ediyor', 'Başlanmadı'], 'th')), el('tbody', {}, ...kisiL.map(([id, rs]) => satir(kisiAd(id), sayim(rs))), kisiL.length > 1 && satir('Toplam', sayim(l)))),
+    ...kisiL.flatMap(([id, rs]) => [el('h2', {}, kisiAd(id)), ...rs.map(r => el('article', { class: 'r-is' },
+      el('div', {}, el('b', {}, yaz(r.tarih, { day: 'numeric', month: 'long' })), el('br'), yaz(r.tarih, { weekday: 'long' })),
+      el('div', {}, el('p', { class: 'r-yazi' }, r.yazi), el('p', { class: 'r-soluk' }, [DURUM[r.durum], r.yer && 'Yer: ' + r.yer, r.basladi && 'Başlangıç: ' + tamAn(r.basladi), r.bitti && 'Bitiş: ' + tamAn(r.bitti)].filter(Boolean).join(', ')),
+        r.bitis_notu && el('p', { class: 'r-yazi' }, 'Not: ' + r.bitis_notu), ...foto('Görev fotoğrafları', r.foto), ...foto('Bitiş fotoğrafları', r.bitis_foto))))]));
+  const baslik = document.title; $('raporDlg').close(); document.title = raporAdi(); document.documentElement.classList.add('raporla');
+  window.addEventListener('afterprint', () => { document.title = baslik; document.documentElement.classList.remove('raporla'); $('rapor').replaceChildren(); url.forEach(u => URL.revokeObjectURL(u)); }, { once: true });
+  await Promise.all([...$('rapor').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print();
+}
+/* Excel dosyası, sıkıştırılmamış bir zip içinde birkaç XML dosyasıdır; kitaplık gerekmez. */
+function zipYap(dosyalar) {
+  const kod = new TextEncoder(), crc = b => { let c = -1; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; } return (c ^ -1) >>> 0; };
+  const sayi = a => { const d = new DataView(new ArrayBuffer(a.reduce((t, [, n]) => t + n, 0))); let p = 0; for (const [v, n] of a) { n === 4 ? d.setUint32(p, v, true) : d.setUint16(p, v, true); p += n; } return new Uint8Array(d.buffer); };
+  const govde = [], dizin = []; let yer = 0, dizinBoy = 0;
+  for (const [ad, yazi] of dosyalar) {
+    const a = kod.encode(ad), b = kod.encode(yazi), ortak = [[20, 2], [0x800, 2], [0, 2], [0, 2], [0x21, 2], [crc(b), 4], [b.length, 4], [b.length, 4], [a.length, 2], [0, 2]];
+    const h = sayi([[0x04034b50, 4], ...ortak]), d = sayi([[0x02014b50, 4], [20, 2], ...ortak, [0, 2], [0, 2], [0, 2], [0, 4], [yer, 4]]);
+    govde.push(h, a, b); dizin.push(d, a); yer += h.length + a.length + b.length; dizinBoy += d.length + a.length;
+  }
+  return new Blob([...govde, ...dizin, sayi([[0x06054b50, 4], [0, 2], [0, 2], [dosyalar.length, 2], [dosyalar.length, 2], [dizinBoy, 4], [yer, 4], [0, 2]])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function excelYap(l) {
+  const x = s => String(s).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const seri = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) / 864e5 + 25569;
+  /* biçimler: 0 yazı, 1 başlık, 2 gün, 3 gün ve saat, 4 sayı, 5 toplam */
+  const hucre = (v, s, k) => v === '' || v === null || v === undefined ? '' : typeof v === 'number' ? `<c r="${k}" s="${s}"><v>${v}</v></c>` : `<c r="${k}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const sayfa = (basliklar, enler, satirlar, bicim, yatay) => { const harf = i => String.fromCharCode(65 + i), son = harf(basliklar.length - 1);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${enler.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${[basliklar, ...satirlar].map((r, i) => `<row r="${i + 1}">${r.map((v, j) => hucre(v, i ? bicim(i - 1, j) : 1, harf(j) + (i + 1))).join('')}</row>`).join('')}</sheetData>${yatay ? `<autoFilter ref="A1:${son}${satirlar.length + 1}"/>` : ''}<pageSetup paperSize="9" orientation="${yatay ? 'landscape' : 'portrait'}" fitToHeight="0"/></worksheet>`; };
+  const an = z => z ? seri(new Date(z)) : '', kisiL = grupla(l, r => r.kisi_id);
+  const isSayfa = sayfa(['Tarih', 'Kişi', 'Yapılacak iş', 'Yer ya da makine', 'Durum', 'Başlangıç', 'Bitiş', 'Bitiş notu', 'Fotoğraf sayısı'], [12, 22, 50, 22, 14, 17, 17, 36, 15],
+    l.map(r => [seri(tarihe(r.tarih)), kisiAd(r.kisi_id), r.yazi, r.yer, DURUM[r.durum], an(r.basladi), an(r.bitti), r.bitis_notu, r.foto.length + r.bitis_foto.length]), (i, j) => [2, 0, 0, 0, 0, 3, 3, 0, 4][j], true);
+  const ozet = kisiL.map(([id, rs]) => [kisiAd(id), ...sayim(rs)]); if (ozet.length > 1) ozet.push(['Toplam', ...sayim(l)]);
+  const ozSayfa = sayfa(['Kişi', 'Toplam iş', 'Bitti', 'Devam ediyor', 'Başlanmadı'], [26, 12, 12, 15, 14], ozet, (i, j) => kisiL.length > 1 && i === ozet.length - 1 ? 5 : j ? 4 : 0);
+  const bas = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', sm = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', of = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pk = 'http://schemas.openxmlformats.org/package/2006/', tur = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const xf = (n, yaziTipi, dolgu) => `<xf numFmtId="${n}" fontId="${yaziTipi}" fillId="${dolgu}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"${n > 100 ? ' horizontal="left"' : ''}/></xf>`;
+  return zipYap([
+    ['[Content_Types].xml', `${bas}<Types xmlns="${pk}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${tur}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${tur}worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${tur}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${tur}styles+xml"/></Types>`],
+    ['_rels/.rels', `${bas}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${of}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${bas}<workbook xmlns="${sm}" xmlns:r="${of}"><sheets><sheet name="İşler" sheetId="1" r:id="rId1"/><sheet name="Özet" sheetId="2" r:id="rId2"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${bas}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${of}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${of}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${of}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `${bas}<styleSheet xmlns="${sm}"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/><numFmt numFmtId="165" formatCode="dd\\.mm\\.yyyy\\ hh:mm"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0D5468"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">${xf(0, 0, 0)}${xf(0, 1, 2)}${xf(164, 0, 0)}${xf(165, 0, 0)}${xf(1, 0, 0)}${xf(1, 2, 0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ['xl/worksheets/sheet1.xml', isSayfa], ['xl/worksheets/sheet2.xml', ozSayfa]]);
+}
+$('dgRapor').onclick = raporAc; $('rAy').onchange = $('rKisi').onchange = raporOku; $('rPdf').onclick = raporPdf;
+$('rExcel').onclick = () => { const u = URL.createObjectURL(excelYap(rL)), a = el('a', { href: u, download: raporAdi() + '.xlsx' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); bildir('Excel dosyası indirildi'); };
+$('rKapat').onclick = () => $('raporDlg').close(); $('raporDlg').addEventListener('close', () => { rNo++; });
+
+/* ===== büyük fotoğraf ===== */
+let yL = [], yS = 0, yAd = '';
+async function buyut(l, i, ad) {
+  yL = l; yS = i; yAd = ad; $('yBilgi').textContent = `${ad} (${i + 1}/${l.length})`; $('yGeri').disabled = !i; $('yIleri').disabled = i === l.length - 1; $('yImg').removeAttribute('src'); if (!$('buyuk').open) $('buyuk').showModal();
+  try { const u = await fotoUrl(l[i]); if (yL === l && yS === i) $('yImg').src = u; } catch (e) { $('yBilgi').textContent = 'Fotoğraf açılamadı'; }
+}
+const gez = n => { if (yL[yS + n]) buyut(yL, yS + n, yAd); };
+$('yGeri').onclick = () => gez(-1); $('yIleri').onclick = () => gez(1); $('yKapat').onclick = () => $('buyuk').close(); $('yImg').onclick = () => $('buyuk').close();
+$('buyuk').onkeydown = e => { if (e.key === 'ArrowLeft') gez(-1); if (e.key === 'ArrowRight') gez(1); };
+
+/* ===== düğmeler ===== */
+function gunSec(g) { seciliGun = g; ay = g.slice(0, 7); yoneticiCiz(); yenile(); }
+const ayaGit = n => { const d = tarihe(ay); d.setMonth(d.getMonth() + n); const k = gunKodu(d); if (gorunum === 'acik') gorunum = 'gun'; gunSec(k.slice(0, 7) === bugun().slice(0, 7) ? bugun() : k); };
+$('ayGeri').onclick = () => ayaGit(-1); $('ayIleri').onclick = () => ayaGit(1);
+$('dgBugun').onclick = () => { gorunum = 'gun'; gunSec(bugun()); }; $('dgAy').onclick = () => { gorunum = gorunum === 'ay' ? 'gun' : 'ay'; yoneticiCiz(); }; $('dgAcik').onclick = () => { gorunum = 'acik'; yoneticiCiz(); };
+$('dgYeni').onclick = () => formAc(); $('dgCik').onclick = () => cik();
+$('ara').oninput = () => { if ($('ara').value.trim() && gorunum === 'gun') gorunum = 'ay'; yoneticiCiz(); }; $('kisiSuz').onchange = $('durumSuz').onchange = yoneticiCiz;
+const uygun = () => !document.hidden && depo.rol && $('giris').hidden && !document.querySelector('dialog[open]');
+setInterval(() => { if (uygun()) yenile(); }, YENILEME_SN * 1000); document.addEventListener('visibilitychange', () => { if (uygun()) yenile(); });
+window.addEventListener('beforeunload', e => { if (fs.mesgul || bs.mesgul || ($('form').open && fs.degisti) || ($('bitir').open && bs.degisti)) e.preventDefault(); });
+/* paylaşılan bağlantı: anahtarı adresten al, adres çubuğundan sil, giriş yap */
+const bag = location.hash.slice(1); if (bag && !deneme) history.replaceState(null, '', location.pathname);
+if (!deneme && bag && depo.rol !== 'yonetici' && !(depo.rol && depo.baglantiKodu === bag)) { depo.cikis(); girisEkrani('ekip'); $('gIc').replaceChildren(el('p', {}, 'Açılıyor…')); girisYap('ekip', bag).then(() => { if (!depo.rol) { const h = $('gHata').textContent; girisEkrani('ekip', h); $('gIc').append(el('button', { onclick: () => { location.hash = bag; location.reload(); } }, 'Yeniden dene')); } }); }
+else if (depo.rol) ac(); else girisEkrani('ekip');
+})();
+</script>
+</body>
+</html>
