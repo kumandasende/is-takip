@@ -288,7 +288,7 @@ const DURUM = { yeni: 'Başlanmadı', devam: 'Devam ediyor', bitti: 'Bitti' };
 const DURUM_RENK = { yeni: 'yeni', devam: 'devam', bitti: 'tamam' };
 const FOTO_ZORUNLU = true;     // iş bitirirken en az bir fotoğraf istenir
 const FOTO_KENAR = 1400, FOTO_KALITE = 0.75, FOTO_EN_COK = 20, YENILEME_SN = 30;
-const KAYIT_DEPOSU = 'is-takip-kayit';   // GitHub'daki gizli deponun adı; sahibi sayfanın adresinden bulunur
+const KAYIT_DEPOSU = 'is-takip-kayit';   // GitHub'daki gizli deponun adı; sahibi erişim anahtarından bulunur, sayfa başka bir adla yayınlanabilir
 
 /* ===== yardımcılar ===== */
 const $ = id => document.getElementById(id);
@@ -328,15 +328,16 @@ function onay(yazi, evet) {
 const ONEK = 'github_pat_', bekle = ms => new Promise(c => setTimeout(c, ms));
 const b64 = blob => new Promise((coz, red) => { const o = new FileReader(); o.onload = () => coz(o.result.slice(o.result.indexOf(',') + 1)); o.onerror = red; o.readAsDataURL(blob); });
 class Depo {
-  constructor(sahip, ad) { this.sahip = sahip; this.kok = `/repos/${sahip}/${ad}`; this.sifirla(); try { this.otur = JSON.parse(not.al('oturum')) || null; } catch (e) { this.otur = null; } }
+  constructor(site, ad) { this.site = site; this.ad = ad; this.sifirla(); try { this.otur = JSON.parse(not.al('oturum')) || null; } catch (e) { this.otur = null; } }
   sifirla() { this.d = new Map(); this.etag = ''; this.liste = null; this.yazilan = new Map(); }
   get rol() { return this.otur && this.otur.rol; }
+  get kok() { return `/repos/${(this.otur && this.otur.sahip) || this.site}/${this.ad}`; }
   get baglantiKodu() { return this.otur.t.replace(ONEK, ''); }
   cikis() { this.otur = null; not.koy('oturum', ''); this.sifirla(); }
   async ag(yol, o = {}, t) {
     const son = new AbortController(), z = setTimeout(() => son.abort(), 90000); let c;
     try {
-      c = await fetch('https://api.github.com' + this.kok + yol, { method: o.yontem || 'GET', cache: 'no-store', signal: son.signal, body: o.govde ? JSON.stringify(o.govde) : undefined,
+      c = await fetch('https://api.github.com' + (o.tam ? '' : this.kok) + yol, { method: o.yontem || 'GET', cache: 'no-store', signal: son.signal, body: o.govde ? JSON.stringify(o.govde) : undefined,
         headers: Object.assign({ Authorization: 'Bearer ' + (t || (this.otur && this.otur.t)), Accept: o.ham ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, o.baslik) });
       if (c.ok) return { kod: c.status, etag: c.headers.get('etag') || '', v: o.blob ? await c.blob() : await c.json() };
     } catch (e) { throw new Hata('Bağlantı kurulamadı. İnternetinizi denetleyip yeniden deneyin.', 'ag'); } finally { clearTimeout(z); }
@@ -350,9 +351,11 @@ class Depo {
   async giris(rol, kod) {
     let t = kod.trim(); if (!/^[A-Za-z0-9_]{20,}$/.test(t)) throw new Hata(rol === 'yonetici' ? 'Bu bir erişim anahtarına benzemiyor. Anahtar github_pat_ ile başlar.' : 'Bağlantı eksik ya da bozuk. Yöneticiden yeniden isteyin.', 'giris');
     if (!t.startsWith(ONEK) && !t.startsWith('ghp_')) t = ONEK + t;
-    const c = await this.ag('', {}, t);
+    const kim = (await this.ag('/user', { tam: true }, t)).v.login; let sahip, c;
+    for (sahip of new Set([kim, this.site])) { c = await this.ag(`/repos/${sahip}/${this.ad}`, { tam: true, olur: [404] }, t); if (c.kod !== 404) break; }
+    if (c.kod === 404) throw new Hata('Kayıt deposuna ulaşılamadı. Deponun adını ve anahtarın bu depoya erişimini denetleyin.', 'yok');
     if (c.v.private !== true) throw new Hata('Kayıt deposu herkese açık görünüyor. GitHub’da depoyu Private yapmadan panel kullanılamaz.', 'acik');
-    this.sifirla(); this.otur = { rol, t };
+    this.sifirla(); this.otur = { rol, t, sahip };
     try { await this.tazele(); if (rol === 'yonetici' && !this.d.has('veri/kisiler.json')) await this.degistir('veri/kisiler.json', x => x, 'Panel kuruldu'); }
     catch (e) { this.otur = null; throw e; }
     not.koy('oturum', JSON.stringify(this.otur));
